@@ -3781,8 +3781,10 @@ function renderBuildErrors(log: string, mappedErrors?: ReturnType<typeof compile
   for (const [index, error] of resolvedErrors.entries()) {
     const item = document.createElement("li");
     item.className = "text-xs";
+    const card = document.createElement("div");
+    card.className = "rounded border p-2 " + (error.severity === "error" ? "border-red-200 text-red-800 dark:border-red-900 dark:text-red-300" : "border-amber-200 text-amber-800 dark:border-amber-900 dark:text-amber-300");
     const button = document.createElement("button");
-    button.className = "block w-full rounded border p-2 text-left whitespace-pre-wrap break-words hover:bg-accent " + (error.severity === "error" ? "border-red-200 text-red-800 dark:border-red-900 dark:text-red-300" : "border-amber-200 text-amber-800 dark:border-amber-900 dark:text-amber-300");
+    button.className = "block w-full text-left whitespace-pre-wrap break-words hover:bg-accent";
     if (index === firstFatalIndex) {
       button.id = "first-fatal-error";
       const badge = document.createElement("strong");
@@ -3794,17 +3796,33 @@ function renderBuildErrors(log: string, mappedErrors?: ReturnType<typeof compile
     const displayedPath = error.resolvedPath || error.path;
     localizedText(message, () => `${displayedPath ? `${displayedPath}${error.line ? `:${error.line}` : ""} · ` : ""}${error.message}`);
     button.append(message);
+    const actions = document.createElement("div");
+    actions.className = "mt-1 flex items-center gap-2";
     if (error.resolvedPath && error.line) {
       localizedAttribute(button, "title", () => t("Go to source"));
       const action = document.createElement("span");
-      action.className = "mt-1 block text-[11px] underline";
+      action.className = "text-[11px] underline";
       localizedText(action, () => t("Go to source"));
-      button.append(action);
+      actions.append(action);
       button.addEventListener("click", () => { void revealSource({ path: error.resolvedPath!, line: error.line!, from: error.from, to: error.to }).catch(error => showToast(error.message)); });
     } else button.disabled = true;
-    item.append(button);
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "grid size-6 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3.5";
+    copyButton.innerHTML = '<i data-lucide="copy"></i>';
+    localizedAttribute(copyButton, "aria-label", () => t("Copy"));
+    localizedAttribute(copyButton, "title", () => t("Copy"));
+    copyButton.addEventListener("click", () => {
+      const location = displayedPath ? `${displayedPath}${error.line ? `:${error.line}` : ""}` : "";
+      const diagnosticText = `${error.severity === "error" ? "Error" : "Warning"}: ${location ? `${location} · ` : ""}${error.message}`;
+      void copyText(diagnosticText, t("Copied {{v0}}", { v0: location || error.message.slice(0, 60) }));
+    });
+    actions.append(copyButton);
+    card.append(button, actions);
+    item.append(card);
     items.append(item);
   }
+  createIcons({ icons: ICONS });
 }
 
 function setReviewOpen(open: boolean): void {

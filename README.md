@@ -222,8 +222,11 @@ the existing HTTPS access links remain available under **Access link**.
 
 Signed-in users get a project dashboard with tags, search, and archiving.
 Invite links create either Internal accounts, which can invite further users,
-or External accounts, which can create projects but not invite anyone. Guests
-join a single project through a share link, no account required.
+or External accounts, which can create projects but not invite anyone. Instead
+of a link, inviters can also create an account directly with a generated
+random password and hand the credentials to the new user, who can change the
+password later in Account Settings.
+Guests join a single project through a share link, no account required.
 
 Each collaborator gets their own browser, agent, and Git credentials.
 Rotating a collaborator's link credentials revokes their previous links without

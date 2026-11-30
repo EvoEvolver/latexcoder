@@ -586,5 +586,17 @@
   "multiple accounts": "複数のアカウント",
   "Remove member": "参加者を外す",
   "Remove {{v0}} from this project? Their View, Edit, Agent editing, and Git access links stop working and their open editors are disconnected. Text they wrote and its authorship history are kept.": "{{v0}} をこの原稿から外しますか？その人の閲覧・編集・AI 編集・Git 接続用リンクは無効になり、開いているエディタは切断されます。書いた本文と編集履歴は保持されます。",
-  "{{name}} was removed from the project.": "{{name}} を原稿から外しました。"
+  "{{name}} was removed from the project.": "{{name}} を原稿から外しました。",
+  "Or create an account directly": "または直接アカウントを作成",
+  "Pick a username and a random password is generated. Send both to the user, who can change the password after signing in.": "ユーザー名を決めるとランダムなパスワードが生成されます。両方をユーザーに送ってください。ログイン後にパスワードを変更できます。",
+  "Sign-in details": "ログイン情報",
+  "Change password": "パスワードを変更",
+  "Current password": "現在のパスワード",
+  "New password": "新しいパスワード",
+  "Use at least 10 characters. Other devices are signed out; this one stays signed in.": "10 文字以上で入力してください。変更後、他の端末はサインアウトされ、この端末はサインインしたままです。",
+  "Update password": "パスワードを更新",
+  "Account created.": "アカウントを作成しました。",
+  "Sign-in details copied.": "ログイン情報をコピーしました。",
+  "Password updated.": "パスワードを更新しました。",
+  "That username is already registered.": "このユーザー名はすでに登録されています。"
 }

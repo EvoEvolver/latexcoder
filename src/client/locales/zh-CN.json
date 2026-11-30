@@ -586,5 +586,17 @@
   "multiple accounts": "多个账户",
   "Remove member": "移除成员",
   "Remove {{v0}} from this project? Their View, Edit, Agent editing, and Git access links stop working and their open editors are disconnected. Text they wrote and its authorship history are kept.": "要将 {{v0}} 从此项目中移除吗？其查看、编辑、AI 编辑和 Git 访问链接将立即失效，已打开的编辑器也会断开连接。其撰写的内容和作者记录会保留。",
-  "{{name}} was removed from the project.": "已将 {{name}} 从项目中移除。"
+  "{{name}} was removed from the project.": "已将 {{name}} 从项目中移除。",
+  "Or create an account directly": "或直接创建账户",
+  "Pick a username and a random password is generated. Send both to the user, who can change the password after signing in.": "设置用户名并自动生成随机密码。将两者发给用户，用户登录后可以自行修改密码。",
+  "Sign-in details": "登录信息",
+  "Change password": "修改密码",
+  "Current password": "当前密码",
+  "New password": "新密码",
+  "Use at least 10 characters. Other devices are signed out; this one stays signed in.": "至少 10 个字符。修改后其他设备将退出登录，当前设备保持登录。",
+  "Update password": "更新密码",
+  "Account created.": "账户已创建。",
+  "Sign-in details copied.": "登录信息已复制。",
+  "Password updated.": "密码已更新。",
+  "That username is already registered.": "该用户名已被注册。"
 }

@@ -7,6 +7,7 @@ const errorMessages: Record<string, string> = {
   unauthorized: "Sign in to continue.",
   forbidden: "You do not have permission to perform this action.",
   invalid_credentials: "Incorrect username or password.",
+  username_taken: "That username is already registered.",
   stale_file: "The file changed. Refresh it before trying again.",
   invalid_password: "Enter a password between 10 and 256 characters.",
   invalid_username: "Enter a valid username.",

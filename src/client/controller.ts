@@ -196,13 +196,13 @@ const e2eMode = new URLSearchParams(window.location.search).has("e2e");
 const elementIds = [
   "access-close", "access-dialog", "access-done", "access-project-name", "access-secret-close", "access-secret-dialog", "access-secret-done", "agent-access-close", "agent-access-dialog", "agent-access-done", "agent-command", "agent-command-label", "agent-direct", "agent-editing-description", "agent-propose", "back-projects",
   "admin-back", "admin-button", "admin-next", "admin-page", "admin-page-status", "admin-previous", "admin-projects-tab", "admin-search", "admin-table", "admin-total", "admin-users-tab",
-  "account-button", "account-cancel", "account-close", "account-dialog", "account-display-name", "account-form", "account-logout", "account-save", "account-username",
+  "account-button", "account-cancel", "account-change-password", "account-close", "account-current-password", "account-dialog", "account-display-name", "account-form", "account-logout", "account-new-password", "account-save", "account-username",
   "action-cancel", "action-close", "action-dialog", "action-form", "action-input", "action-label", "action-message", "action-submit", "action-title",
   "auth-description", "auth-error", "auth-form", "auth-notice", "auth-page", "auth-password", "auth-submit", "auth-title", "auth-username",
   "active-file-label", "binary-download", "binary-fallback", "binary-fallback-download", "binary-kind", "binary-name", "binary-status", "binary-view",
   "browser-editing-description", "build-log", "build-output", "clone-command", "close-files", "close-output", "compile-button", "copy-agent-link", "copy-clone-command", "copy-share-link", "display-name", "download-project",
   "collaborate-menu", "collaborator-close", "collaborator-dialog", "collaborator-done", "collaborator-list", "editor-empty", "editor-page", "editor-pane", "editor-topbar", "editor", "empty-output", "file-list", "file-pdf-document", "file-preview-viewport", "file-preview-zoom-in", "file-preview-zoom-out", "files-menu", "files-pane", "guest-name-field", "image-preview", "markdown-preview", "markdown-preview-content", "markdown-rendered", "markdown-source", "markdown-view-switch", "new-project", "open-pdf", "output-pane", "pdf-document", "project-title", "review-actions", "topbar-actions", "topbar-status",
-  "copy-invite-link", "current-user", "invite-close", "invite-description", "invite-dialog", "invite-done", "invite-external", "invite-internal", "invite-link", "invite-regenerate", "invite-reusable", "invite-single", "invite-user", "logout-button",
+  "copy-invite-link", "copy-invite-account", "current-user", "invite-account-credentials", "invite-account-error", "invite-account-result", "invite-close", "invite-create-account", "invite-description", "invite-dialog", "invite-done", "invite-external", "invite-internal", "invite-link", "invite-regenerate", "invite-reusable", "invite-single", "invite-user", "invite-username", "logout-button",
   "copy-password-reset-link", "password-reset-link", "password-reset-link-close", "password-reset-link-dialog", "password-reset-link-done",
   "pdf-download", "pdf-fit-page", "pdf-fit-width", "pdf-status", "pdf-surface", "pdf-view", "pdf-zoom-in", "pdf-zoom-out", "presence", "review-count", "review-dialog", "review-form",
   "project-list", "project-name", "project-search", "project-tag-filters", "projects-active", "projects-archived", "projects-page", "review-cancel", "review-close", "review-list", "review-pane", "review-text", "rotate-share-secret", "share-edit", "share-link", "share-link-label", "share-view", "suggest-edit", "sync-state",
@@ -226,6 +226,8 @@ const elements = createElementRegistry(elementIds, {
   review_dialog: HTMLDialogElement,
   account_display_name: HTMLInputElement,
   account_username: HTMLInputElement,
+  account_current_password: HTMLInputElement,
+  account_new_password: HTMLInputElement,
   action_input: HTMLInputElement,
   agent_command: HTMLInputElement,
   auth_password: HTMLInputElement,
@@ -234,6 +236,8 @@ const elements = createElementRegistry(elementIds, {
   display_name: HTMLInputElement,
   git_message: HTMLInputElement,
   invite_link: HTMLInputElement,
+  invite_account_credentials: HTMLInputElement,
+  invite_username: HTMLInputElement,
   password_reset_link: HTMLInputElement,
   project_search: HTMLInputElement,
   admin_search: HTMLInputElement,
@@ -246,6 +250,7 @@ const elements = createElementRegistry(elementIds, {
   pdf_download: HTMLAnchorElement,
   image_preview: HTMLImageElement,
   account_save: HTMLButtonElement,
+  account_change_password: HTMLButtonElement,
   admin_next: HTMLButtonElement,
   admin_previous: HTMLButtonElement,
   action_submit: HTMLButtonElement,
@@ -257,6 +262,7 @@ const elements = createElementRegistry(elementIds, {
   git_refresh: HTMLButtonElement,
   git_resolve: HTMLButtonElement,
   invite_regenerate: HTMLButtonElement,
+  invite_create_account: HTMLButtonElement,
   invite_reusable: HTMLButtonElement,
   invite_single: HTMLButtonElement,
   refresh_structure: HTMLButtonElement,
@@ -504,6 +510,8 @@ function openAccountPanel(): void {
   if (!state.user) return;
   elements.account_username.value = state.user.username;
   elements.account_display_name.value = state.user.displayName || state.user.username;
+  elements.account_current_password.value = "";
+  elements.account_new_password.value = "";
   syncThemeControls();
   elements.account_dialog.showModal();
   queueMicrotask(() => elements.account_display_name.select());
@@ -4315,6 +4323,37 @@ elements.account_form.addEventListener("submit", async (event: Event) => {
     elements.account_save.disabled = false;
   }
 });
+elements.account_change_password.addEventListener("click", async () => {
+  if (elements.account_new_password.value.length < 10) {
+    showToast(t("Enter a password between 10 and 256 characters."));
+    return;
+  }
+  elements.account_change_password.disabled = true;
+  try {
+    await request("v1/users/me/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        currentPassword: elements.account_current_password.value,
+        newPassword: elements.account_new_password.value,
+      }),
+    });
+    elements.account_current_password.value = "";
+    elements.account_new_password.value = "";
+    showToast(t("Password updated."));
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    elements.account_change_password.disabled = false;
+  }
+});
+for (const input of [elements.account_current_password, elements.account_new_password]) {
+  input.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    elements.account_change_password.click();
+  });
+}
 elements.auth_form.addEventListener("submit", async (event: Event) => {
   event.preventDefault();
   elements.auth_submit.disabled = true;
@@ -4400,8 +4439,14 @@ elements.rotate_share_secret.addEventListener("click", () => rotateShareSecret()
   showToast(error.message);
   if (!elements.access_secret_dialog.open) elements.access_secret_dialog.showModal();
 }));
-elements.invite_user.addEventListener("click", () => void createInvitation("single"));
-onDynamicClick("editor-invite-user", () => void createInvitation("single"));
+function resetInviteAccountCreator(): void {
+  elements.invite_username.value = "";
+  elements.invite_account_credentials.value = "";
+  elements.invite_account_error.hidden = true;
+  elements.invite_account_result.hidden = true;
+}
+elements.invite_user.addEventListener("click", () => { resetInviteAccountCreator(); void createInvitation("single"); });
+onDynamicClick("editor-invite-user", () => { resetInviteAccountCreator(); void createInvitation("single"); });
 elements.invite_regenerate.addEventListener("click", () => void createInvitation());
 elements.invite_single.addEventListener("click", () => void createInvitation("single"));
 elements.invite_reusable.addEventListener("click", () => void createInvitation("reusable"));
@@ -4414,6 +4459,33 @@ elements.invite_dialog.addEventListener("cancel", (event: Event) => {
   elements.invite_dialog.close();
 });
 elements.copy_invite_link.addEventListener("click", () => copyText(elements.invite_link.value, t("Invitation link copied.")));
+elements.invite_create_account.addEventListener("click", async () => {
+  elements.invite_create_account.disabled = true;
+  elements.invite_account_error.hidden = true;
+  try {
+    const result = await request<{ user: { username: string }; password: string }>("v1/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: elements.invite_username.value, userType: invitationUserType }),
+    });
+    elements.invite_account_credentials.value = `Username: ${result.user.username}  Password: ${result.password}`;
+    elements.invite_account_result.hidden = false;
+    elements.invite_account_credentials.select();
+    showToast(t("Account created."));
+  } catch (error) {
+    elements.invite_account_result.hidden = true;
+    localizedText(elements.invite_account_error, () => error.message);
+    elements.invite_account_error.hidden = false;
+  } finally {
+    elements.invite_create_account.disabled = false;
+  }
+});
+elements.invite_username.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  elements.invite_create_account.click();
+});
+elements.copy_invite_account.addEventListener("click", () => copyText(elements.invite_account_credentials.value, t("Sign-in details copied.")));
 elements.copy_password_reset_link.addEventListener("click", () => copyText(elements.password_reset_link.value, t("Password reset link copied.")));
 elements.password_reset_link_close.addEventListener("click", () => elements.password_reset_link_dialog.close());
 elements.password_reset_link_done.addEventListener("click", () => elements.password_reset_link_dialog.close());

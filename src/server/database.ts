@@ -274,6 +274,15 @@ export class StateDatabase {
     return Number(result.changes) === 1;
   }
 
+  updateUserPassword(username: string, salt: string, hash: string, keepSessionKey: string | null) {
+    return this.transaction(() => {
+      const result = this.db.prepare("UPDATE users SET password_salt = ?, password_hash = ? WHERE username = ? AND deleted_at IS NULL").run(salt, hash, username);
+      if (Number(result.changes) !== 1) return false;
+      this.db.prepare("DELETE FROM user_sessions WHERE username = ? AND token_hash != ?").run(username, keepSessionKey ?? "");
+      return true;
+    });
+  }
+
   updateUserType(username: string, userType: UserType) {
     const result = this.db.prepare(`
       UPDATE users SET user_type = ?

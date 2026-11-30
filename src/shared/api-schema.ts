@@ -20,6 +20,11 @@ export const createInvitationRequestSchema = z.strictObject({
   userType: userTypeSchema.default("external"),
 });
 export const updateProfileRequestSchema = z.strictObject({ displayName: z.string().trim().min(1).max(80) });
+export const createUserRequestSchema = z.strictObject({
+  username: usernameSchema,
+  userType: userTypeSchema.default("external"),
+});
+export const changePasswordRequestSchema = z.strictObject({ currentPassword: z.string().min(1).max(1024), newPassword: passwordSchema });
 export const passwordResetRequestSchema = z.strictObject({ token: z.string().min(1), password: passwordSchema });
 export const adminUpdateUserTypeRequestSchema = z.strictObject({ userType: userTypeSchema });
 export const createProjectRequestSchema = z.strictObject({ name: projectNameSchema, empty: z.boolean().default(false) });

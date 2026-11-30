@@ -664,6 +664,99 @@ test("administrators page through users and projects and manage their lifecycle"
   }, { authDisabled: false, adminPassword });
 });
 
+test("direct account creation and self-service password changes", async () => {
+  const adminPassword = "direct creation admin password";
+  await withServer(async ({ base }) => {
+    const login = await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "admin", password: adminPassword }),
+    });
+    const adminCookie = login.headers.get("set-cookie")!.split(";", 1)[0];
+
+    assert.equal((await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user" }),
+    })).status, 401);
+
+    const created = await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { Cookie: adminCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "Direct.User" }),
+    });
+    assert.equal(created.status, 201);
+    const account = await created.json();
+    assert.deepEqual(account.user, { username: "direct.user", displayName: "direct.user", isAdmin: false, userType: "external" });
+    assert.match(account.password, /^[A-Za-z0-9_-]{16}$/);
+    assert.equal((await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { Cookie: adminCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user" }),
+    })).status, 409);
+
+    const memberLogin = await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user", password: account.password }),
+    });
+    assert.equal(memberLogin.status, 200);
+    const memberCookie = memberLogin.headers.get("set-cookie")!.split(";", 1)[0];
+    assert.equal((await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { Cookie: memberCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "blocked.user" }),
+    })).status, 403);
+
+    const internalCreated = await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { Cookie: adminCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "internal.user", userType: "internal" }),
+    });
+    assert.equal(internalCreated.status, 201);
+    const internalAccount = await internalCreated.json();
+    assert.equal(internalAccount.user.userType, "internal");
+    const internalLogin = await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "internal.user", password: internalAccount.password }),
+    });
+    const internalCookie = internalLogin.headers.get("set-cookie")!.split(";", 1)[0];
+    assert.equal((await fetch(`${base}/v1/users`, {
+      method: "POST", headers: { Cookie: internalCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "third.user" }),
+    })).status, 201);
+
+    assert.equal((await fetch(`${base}/v1/users/me/password`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: account.password, newPassword: "direct user new password" }),
+    })).status, 401);
+    assert.equal((await fetch(`${base}/v1/users/me/password`, {
+      method: "POST", headers: { Cookie: memberCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: "not the password", newPassword: "direct user new password" }),
+    })).status, 401);
+    assert.equal((await fetch(`${base}/v1/users/me/password`, {
+      method: "POST", headers: { Cookie: memberCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: account.password, newPassword: "short" }),
+    })).status, 400);
+
+    const secondLogin = await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user", password: account.password }),
+    });
+    const secondCookie = secondLogin.headers.get("set-cookie")!.split(";", 1)[0];
+    assert.equal((await fetch(`${base}/v1/projects`, { headers: { Cookie: secondCookie } })).status, 200);
+
+    const changed = await fetch(`${base}/v1/users/me/password`, {
+      method: "POST", headers: { Cookie: memberCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: account.password, newPassword: "direct user new password" }),
+    });
+    assert.equal(changed.status, 200);
+    assert.equal((await fetch(`${base}/v1/projects`, { headers: { Cookie: memberCookie } })).status, 200);
+    assert.equal((await fetch(`${base}/v1/projects`, { headers: { Cookie: secondCookie } })).status, 401);
+    assert.equal((await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user", password: account.password }),
+    })).status, 401);
+    assert.equal((await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "direct.user", password: "direct user new password" }),
+    })).status, 200);
+  }, { authDisabled: false, adminPassword });
+});
+
 test("user and project sessions survive a server restart", async () => {
   const stateDir = await mkdtemp(path.join(os.tmpdir(), "latexcoder-session-restart-"));
   const adminPassword = "restart persistence password";

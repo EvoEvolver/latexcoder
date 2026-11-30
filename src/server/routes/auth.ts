@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { parseSshPublicKey } from "../ssh-keys.ts";
 import { apiError, cleanDisplayName, cleanUsername, passwordMatches, passwordRecord, randomToken, sessionCookie, sha256, validatePassword } from "../core.ts";
-import { createInvitationRequestSchema, loginRequestSchema, passwordResetRequestSchema, registerRequestSchema, updateProfileRequestSchema } from "../../shared/api-schema.ts";
+import { createInvitationRequestSchema, createUserRequestSchema, changePasswordRequestSchema, loginRequestSchema, passwordResetRequestSchema, registerRequestSchema, updateProfileRequestSchema } from "../../shared/api-schema.ts";
 import type { ZodType } from "zod";
 import type { AuthRouteContext, RouteApp } from "./types.ts";
 
@@ -83,6 +83,36 @@ export function registerAuthRoutes(app: RouteApp, context: AuthRouteContext): vo
       const displayName = cleanDisplayName(parseBody(updateProfileRequestSchema, request.body).displayName);
       if (!database.updateUserDisplayName(user.username, displayName)) throw apiError("user_not_found", "user does not exist", 404);
       response.json({ user: { username: user.username, displayName, isAdmin: user.isAdmin, userType: user.userType } });
+    } catch (error) { next(error); }
+  });
+  app.post("/v1/users/me/password", json({ limit: "16kb" }), (request, response, next) => {
+    try {
+      const user = context.requireUser(request);
+      const body = parseBody(changePasswordRequestSchema, request.body);
+      const record = database.getUser(user.username);
+      if (!record || record.deletedAt || !passwordMatches(body.currentPassword, record)) {
+        throw apiError("invalid_credentials", "current password is incorrect", 401);
+      }
+      const updated = passwordRecord(validatePassword(body.newPassword));
+      const session = context.userSession(request);
+      if (!database.updateUserPassword(user.username, updated.salt, updated.hash, session?.key ?? null)) {
+        throw apiError("user_not_found", "user does not exist", 404);
+      }
+      response.json({ ok: true });
+    } catch (error) { next(error); }
+  });
+  app.post("/v1/users", json({ limit: "16kb" }), (request, response, next) => {
+    try {
+      const inviter = context.requireUser(request);
+      if (!inviter.isAdmin && inviter.userType !== "internal") {
+        throw apiError("user_creation_forbidden", "external users cannot create new users", 403);
+      }
+      const body = parseBody(createUserRequestSchema, request.body);
+      const username = cleanUsername(body.username);
+      if (database.getUser(username)) throw apiError("username_taken", "username is already registered", 409);
+      const password = randomToken(12);
+      database.createUser({ username, displayName: username, ...passwordRecord(password), createdAt: new Date().toISOString(), invitedBy: inviter.username, userType: body.userType });
+      response.status(201).json({ user: { username, displayName: username, isAdmin: false, userType: body.userType }, password });
     } catch (error) { next(error); }
   });
   app.get("/v1/users/me/ssh-keys", (request, response, next) => {

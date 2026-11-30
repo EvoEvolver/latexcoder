@@ -203,7 +203,7 @@ export class PdfController {
       localizedAttribute(canvas, "aria-label", () => t("PDF page {{v0}}", { v0: pageNumber }));
       canvas.dataset.page = String(pageNumber);
       canvas.dataset.pdfScale = String(scale);
-      localizedAttribute(canvas, "title", () => t("{{modifier}}+click to open source", { modifier: this.options.modifierLabel }));
+      localizedAttribute(canvas, "title", () => t("Double-click or {{modifier}}+click to open source", { modifier: this.options.modifierLabel }));
       const sourcePoint = (event: MouseEvent) => {
         const bounds = canvas.getBoundingClientRect();
         return {
@@ -221,6 +221,13 @@ export class PdfController {
       };
       canvas.addEventListener("click", event => {
         if (!this.options.modifierPressed(event) || event.button !== 0) return;
+        event.preventDefault();
+        this.closeContextMenu();
+        const { x, y } = sourcePoint(event);
+        void navigateSource(x, y);
+      });
+      canvas.addEventListener("dblclick", event => {
+        if (this.options.modifierPressed(event) || event.button !== 0) return;
         event.preventDefault();
         this.closeContextMenu();
         const { x, y } = sourcePoint(event);

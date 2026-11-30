@@ -544,7 +544,7 @@
   "{{mode}} agent command copied.": "{{mode}}智能体命令已复制。",
   "{{count}} replacements in {{files}} files": "在 {{files}} 个文件中替换 {{count}} 处",
   " (first 500)": "（前 500 条）",
-  "{{modifier}}+click to open source": "{{modifier}}+单击打开源码",
+  "Double-click or {{modifier}}+click to open source": "双击或 {{modifier}}+单击打开源码",
   "uncommitted changes": "有未提交的改动",
   "clean": "无改动",
   "pages_one": "{{count}} 页",

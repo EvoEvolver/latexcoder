@@ -91,6 +91,23 @@ test("PDF navigation vertically centers the destination source line", async () =
       return coords && Math.abs((coords.top + coords.bottom) / 2 - (bounds.top + bounds.bottom) / 2) < 20;
     });
     assert.equal(await page.locator("#pdf-context-menu").isVisible(), false);
+    await page.evaluate(() => {
+      const { view } = globalThis.__paperE2E.state;
+      view.scrollDOM.scrollTop = 0;
+    });
+    const doubleClickBounds = await canvas.boundingBox();
+    const doubleClickResponse = page.waitForResponse(response => response.url().includes("/v1/build/source"));
+    await page.mouse.dblclick(doubleClickBounds.x + 50, doubleClickBounds.y + 50);
+    const doubleClickPosition = (await (await doubleClickResponse).request().postDataJSON());
+    assert.equal(doubleClickPosition.page, 1);
+    assert.ok(doubleClickPosition.x > 0 && doubleClickPosition.y > 0);
+    await page.waitForFunction(() => {
+      const { view } = globalThis.__paperE2E.state;
+      if (view.state.doc.lineAt(view.state.selection.main.head).number !== 50) return false;
+      const coords = view.coordsAtPos(view.state.selection.main.head);
+      const bounds = view.scrollDOM.getBoundingClientRect();
+      return coords && Math.abs((coords.top + coords.bottom) / 2 - (bounds.top + bounds.bottom) / 2) < 20;
+    });
   });
 });
 

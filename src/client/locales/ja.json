@@ -544,7 +544,7 @@
   "{{mode}} agent command copied.": "AI の{{mode}}用コマンドをコピーしました。",
   "{{count}} replacements in {{files}} files": "{{files}} ファイル内の {{count}} 箇所を置換",
   " (first 500)": "（先頭の 500 件）",
-  "{{modifier}}+click to open source": "{{modifier}} を押しながらクリックしてソースを開く",
+  "Double-click or {{modifier}}+click to open source": "ダブルクリックまたは {{modifier}} を押しながらクリックしてソースを開く",
   "uncommitted changes": "未コミットの変更あり",
   "clean": "変更なし",
   "pages_one": "{{count}} ページ",

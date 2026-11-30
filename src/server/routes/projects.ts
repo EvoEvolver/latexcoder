@@ -3,10 +3,12 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 
 import { parseArchivedComments, parseReviews } from "../../shared/review.ts";
+import { compileDirectives } from "../../shared/compile-directives.ts";
 import { createProjectRequestSchema, projectArchiveRequestSchema, projectTagsRequestSchema, settingsRequestSchema, updateProjectRequestSchema } from "../../shared/api-schema.ts";
-import { apiError, contentPath, readProjectZip } from "../core.ts";
+import { apiError, contentPath, readProjectZip, safeRelativePath } from "../core.ts";
 import { listFiles, listFolders } from "../project-files.ts";
 import { detectMainDocument } from "../main-document.ts";
+import { localBuildFiles, type LocalBuildTemplate } from "../local-build.ts";
 import type { ZodType } from "zod";
 import type { ProjectRouteContext, RouteApp } from "./types.ts";
 
@@ -112,6 +114,33 @@ export function registerProjectRoutes(app: RouteApp, context: ProjectRouteContex
       const main = await detectMainDocument(runtime.projectDir, file => runtime.collaboration.readText(file));
       response.setHeader("Cache-Control", "no-store");
       response.json({ main: main || null });
+    } catch (error) { next(error); }
+  });
+  app.get("/v1/project/build-files", async (request, response, next) => {
+    try {
+      const runtime = await context.resolveProject(request);
+      const settings = database.getSettings(runtime.id);
+      const main = runtime.build.main || "main.tex";
+      const warnings: string[] = [];
+      let directive: string | undefined;
+      try {
+        directive = compileDirectives(runtime.collaboration.readText(main), main).template?.value;
+      } catch (error) {
+        warnings.push(`Compile directives in ${main} were ignored: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      let template: LocalBuildTemplate | null = null;
+      if (directive && directive !== "none") {
+        try {
+          const templatePath = safeRelativePath(directive);
+          if (!existsSync(path.join(runtime.projectDir, templatePath))) throw apiError("template_missing", `${templatePath} does not exist`, 404);
+          template = { path: templatePath, source: runtime.collaboration.readText(templatePath) };
+        } catch (error) {
+          warnings.push(`The latexcoder:template directive was not applied: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      const generated = localBuildFiles({ main, compiler: settings.compiler, tectonicBundleUrl: context.tectonicBundleUrl, template });
+      response.setHeader("Cache-Control", "no-store");
+      response.json({ files: generated.files, warnings: [...warnings, ...generated.warnings] });
     } catch (error) { next(error); }
   });
   app.patch("/v1/settings", json({ limit: "16kb" }), async (request, response, next) => {

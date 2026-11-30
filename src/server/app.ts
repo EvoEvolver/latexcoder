@@ -1425,6 +1425,7 @@ export async function createPaperServer(options: ServerOptions = {}): Promise<Pa
     projectAccessMode, projectMembership, projectSummaries, publicProjectMetadata,
     raw: express.raw, requireProjectMember, requireProjectOwner, requireUser,
     resolveProject, rotateShare, withGitReader,
+    tectonicBundleUrl: options.tectonicBundleUrl ?? process.env.LATEXCODER_TECTONIC_BUNDLE_URL,
   });
   registerHistoryRoutes(app, {
     database, git, gitCheckpoint, importGitWorktree, json: express.json,

@@ -4811,6 +4811,31 @@ onDynamicClick("project-settings", async () => {
     settingsDialog.showModal();
   } catch (error) { showToast(error.message); }
 });
+onDynamicClick("project-build-files", async () => {
+  try {
+    const { files, warnings } = await request<{ files: Array<{ path: string; content: string }>; warnings: string[] }>("v1/project/build-files");
+    const overwritten = files.filter(file => state.files.some(existing => existing.path === file.path)).map(file => file.path);
+    if (overwritten.length) {
+      const confirmed = await openActionDialog({
+        title: t("Overwrite existing files?"),
+        message: t("This replaces {{v0}} in the project. The current contents will be lost.", { v0: overwritten.join(", ") }),
+        submitLabel: t("Overwrite"),
+        danger: true,
+      });
+      if (!confirmed) return;
+    }
+    for (const file of files) {
+      await request(`v1/files?path=${encodeURIComponent(file.path)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: file.content,
+      });
+    }
+    await refreshProject();
+    const written = t("Wrote {{v0}}", { v0: files.map(file => file.path).join(", ") });
+    showToast(warnings.length ? `${written} — ${warnings.join(" ")}` : written);
+  } catch (error) { showToast(error.message); }
+});
 document.getElementById("settings-close")!.addEventListener("click", () => settingsDialog.close());
 const detectMainButton = document.getElementById("settings-detect-main") as HTMLButtonElement;
 detectMainButton.addEventListener("click", async () => {

@@ -89,6 +89,7 @@ export interface ProjectRouteContext {
   requireProjectOwner(request: Request, runtime: ProjectRuntime): void;
   requireUser(request: Request): AuthenticatedUser;
   resolveProject(request: Request): Promise<ProjectRuntime>;
+  tectonicBundleUrl?: string;
   loadProject(id: unknown): Promise<ProjectRuntime>;
   rotateShare(runtime: ProjectRuntime, username: string): Record<string, string>;
   withGitReader<T>(runtime: ProjectRuntime, task: () => Promise<T>): Promise<T>;

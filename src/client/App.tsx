@@ -227,6 +227,7 @@ export function AppShell() {
                 <DropdownMenuLabel><Message id="Project" /></DropdownMenuLabel>
                 <DropdownMenuItem id="project-search-menu"><Icon name="search" /><Message id="Search Project" /><DropdownMenuShortcut>Shift Ctrl F</DropdownMenuShortcut></DropdownMenuItem>
                 <DropdownMenuItem id="project-settings"><Icon name="settings" /><Message id="Project Settings…" /></DropdownMenuItem>
+                <DropdownMenuItem id="project-build-files"><Icon name="download" /><Message id="Export Local Build Files…" /></DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem id="menu-download-project"><Icon name="archive" /><Message id="Download ZIP" /></DropdownMenuItem>
                 <DropdownMenuItem id="menu-open-trash"><Icon name="trash-2" /><Message id="Recently Deleted…" /></DropdownMenuItem>

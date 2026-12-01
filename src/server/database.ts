@@ -291,6 +291,17 @@ export class StateDatabase {
     return Number(result.changes) === 1;
   }
 
+  searchUsers(query: string, limit: number) {
+    const escaped = query.replace(/[\\%_]/g, character => `\\${character}`);
+    const rows = this.db.prepare(`
+      SELECT username, display_name FROM users
+      WHERE deleted_at IS NULL AND (username LIKE ? ESCAPE '\\' OR display_name LIKE ? ESCAPE '\\')
+      ORDER BY CASE WHEN username LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, username COLLATE NOCASE
+      LIMIT ?
+    `).all(`%${escaped}%`, `%${escaped}%`, `${escaped}%`, limit) as SqlRow[];
+    return rows.map(row => ({ username: row.username as string, displayName: (row.display_name || row.username) as string }));
+  }
+
   getInvitation(tokenHash: string) {
     const row = this.db.prepare("SELECT * FROM invitations WHERE token_hash = ?").get(tokenHash) as SqlRow | undefined;
     if (!row) return null;

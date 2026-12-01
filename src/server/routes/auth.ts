@@ -85,6 +85,14 @@ export function registerAuthRoutes(app: RouteApp, context: AuthRouteContext): vo
       response.json({ user: { username: user.username, displayName, isAdmin: user.isAdmin, userType: user.userType } });
     } catch (error) { next(error); }
   });
+  app.get("/v1/users/search", (request, response, next) => {
+    try {
+      context.requireUser(request);
+      response.setHeader("Cache-Control", "no-store");
+      const query = String(request.query.q || "").trim().slice(0, 64);
+      response.json({ users: query ? database.searchUsers(query, 8) : [] });
+    } catch (error) { next(error); }
+  });
   app.post("/v1/users/me/password", json({ limit: "16kb" }), (request, response, next) => {
     try {
       const user = context.requireUser(request);

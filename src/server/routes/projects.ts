@@ -4,8 +4,8 @@ import path from "node:path";
 
 import { parseArchivedComments, parseReviews } from "../../shared/review.ts";
 import { compileDirectives } from "../../shared/compile-directives.ts";
-import { createProjectRequestSchema, projectArchiveRequestSchema, projectTagsRequestSchema, settingsRequestSchema, updateProjectRequestSchema } from "../../shared/api-schema.ts";
-import { apiError, contentPath, readProjectZip, safeRelativePath } from "../core.ts";
+import { addProjectMemberRequestSchema, createProjectRequestSchema, projectArchiveRequestSchema, projectTagsRequestSchema, settingsRequestSchema, updateProjectRequestSchema } from "../../shared/api-schema.ts";
+import { apiError, cleanUsername, contentPath, readProjectZip, safeRelativePath } from "../core.ts";
 import { listFiles, listFolders } from "../project-files.ts";
 import { detectMainDocument } from "../main-document.ts";
 import { localBuildFiles, type LocalBuildTemplate } from "../local-build.ts";
@@ -191,6 +191,18 @@ export function registerProjectRoutes(app: RouteApp, context: ProjectRouteContex
       const runtime = await context.resolveProject(request);
       context.requireProjectMember(request, runtime);
       response.json({ members: database.listProjectMembers(runtime.id) });
+    } catch (error) { next(error); }
+  });
+  app.post("/v1/project/members", json({ limit: "1kb" }), async (request, response, next) => {
+    try {
+      const runtime = await context.resolveProject(request);
+      context.requireProjectOwner(request, runtime);
+      const body = parseBody(addProjectMemberRequestSchema, request.body);
+      const username = cleanUsername(body.username);
+      const user = database.getUser(username);
+      if (!user || user.deletedAt) throw apiError("user_not_found", "no active user has that username", 404);
+      database.addProjectMember(runtime.id, username, body.role);
+      response.status(201).json({ members: database.listProjectMembers(runtime.id) });
     } catch (error) { next(error); }
   });
   app.delete("/v1/project/members/:username", async (request, response, next) => {

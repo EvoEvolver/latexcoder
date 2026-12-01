@@ -430,7 +430,22 @@ export function AppShell() {
         <footer className="flex justify-end"><Button id="git-access-done"><Message id="Done" /></Button></footer>
       </div></dialog>
 
-      <dialog id="collaborator-dialog" className={dialogClass}><div className="p-5"><Localized title="Project members"><DialogHeader title="Project members" closeId="collaborator-close" /></Localized><div id="collaborator-list" className="space-y-1 text-xs" /><footer className="mt-5 flex justify-end"><Button id="collaborator-done"><Message id="Done" /></Button></footer></div></dialog>
+      <dialog id="collaborator-dialog" className={dialogClass}>
+        <div className="p-5">
+          <Localized title="Project members"><DialogHeader title="Project members" closeId="collaborator-close" /></Localized>
+          <section id="collaborator-add" className="mb-4 space-y-2" hidden>
+            <label className="text-sm font-medium" htmlFor="collaborator-username"><Message id="Add collaborator" /></label>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 max-sm:grid-cols-1">
+              <Localized placeholder="Username or display name" aria-label="Username or display name"><Input id="collaborator-username" list="collaborator-suggestions" placeholder="Username or display name" aria-label="Username or display name" autoComplete="off" /></Localized>
+              <Localized aria-label="Collaborator role"><select id="collaborator-role" className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" aria-label="Collaborator role"><option value="collaborator"><Message id="Edit" /></option><option value="viewer"><Message id="View" /></option></select></Localized>
+              <Button id="collaborator-add-button" type="button"><Icon name="user-plus" /><Message id="Add" /></Button>
+            </div>
+            <datalist id="collaborator-suggestions" />
+          </section>
+          <div id="collaborator-list" className="space-y-1 text-xs" />
+          <footer className="mt-5 flex justify-end"><Button id="collaborator-done"><Message id="Done" /></Button></footer>
+        </div>
+      </dialog>
 
       <dialog id="access-secret-dialog" className={dialogClass}><div className="p-5"><Localized title="Access secrets"><DialogHeader title="Access secrets" closeId="access-secret-close" /></Localized><p id="rotate-secret-warning" className="mb-4 text-xs text-muted-foreground"><Message id="Rotating your secrets immediately invalidates your previous View, Edit, Agent editing, and Git access links, and signs out their guest sessions. Other collaborators’ links keep working." /></p><Button id="rotate-share-secret" variant="outline" type="button"><Icon name="refresh-cw" /><Message id="Rotate my secrets" /></Button><footer className="mt-5 flex justify-end"><Button id="access-secret-done"><Message id="Done" /></Button></footer></div></dialog>
 

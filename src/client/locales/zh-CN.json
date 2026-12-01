@@ -603,5 +603,11 @@
   "Account created.": "账户已创建。",
   "Sign-in details copied.": "登录信息已复制。",
   "Password updated.": "密码已更新。",
-  "That username is already registered.": "该用户名已被注册。"
+  "That username is already registered.": "该用户名已被注册。",
+  "Add": "添加",
+  "Add collaborator": "添加协作者",
+  "Username or display name": "用户名或显示名称",
+  "Collaborator role": "协作者权限",
+  "{{name}} was added to the project.": "{{name}} 已加入项目。",
+  "No active user has that username.": "没有使用该用户名的有效用户。"
 }

@@ -540,6 +540,87 @@ test("project owners remove members and revoke their links, guest sessions, and 
   }, { authDisabled: false, adminPassword });
 });
 
+test("project owners add collaborators by username with user search suggestions", async () => {
+  const adminPassword = "add member admin password";
+  await withServer(async ({ base }) => {
+    const login = await fetch(`${base}/v1/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "admin", password: adminPassword }),
+    });
+    const ownerCookie = login.headers.get("set-cookie")!.split(";", 1)[0];
+    const createUser = async (username: string) => {
+      const response = await fetch(`${base}/v1/users`, {
+        method: "POST", headers: { Cookie: ownerCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      assert.equal(response.status, 201);
+      return (await response.json()).password as string;
+    };
+    const loginUser = async (username: string, password: string) => {
+      const response = await fetch(`${base}/v1/auth/login`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      assert.equal(response.status, 200);
+      return response.headers.get("set-cookie")!.split(";", 1)[0];
+    };
+    const memberCookie = await loginUser("colleague.one", await createUser("colleague.one"));
+    const viewerCookie = await loginUser("colleague.two", await createUser("colleague.two"));
+
+    assert.equal((await fetch(`${base}/v1/users/search?q=colleague`)).status, 401);
+    const search = await fetch(`${base}/v1/users/search?q=COLLEAGUE`, { headers: { Cookie: ownerCookie } });
+    assert.equal(search.status, 200);
+    assert.equal(search.headers.get("cache-control"), "no-store");
+    assert.deepEqual((await search.json()).users.map((user: { username: string }) => user.username), ["colleague.one", "colleague.two"]);
+    assert.deepEqual((await (await fetch(`${base}/v1/users/search?q=`, { headers: { Cookie: ownerCookie } })).json()).users, []);
+    await fetch(`${base}/v1/users/me`, {
+      method: "PATCH", headers: { Cookie: ownerCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ displayName: "Zed Owner" }),
+    });
+    assert.deepEqual((await (await fetch(`${base}/v1/users/search?q=zed`, { headers: { Cookie: ownerCookie } })).json()).users,
+      [{ username: "admin", displayName: "Zed Owner" }]);
+
+    const project = (await (await fetch(`${base}/v1/projects`, {
+      method: "POST", headers: { Cookie: ownerCookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Direct Membership" }),
+    })).json()).project;
+    const membersUrl = `${base}/v1/project/members?project=${project.id}`;
+    const addMember = (cookie: string, body: Record<string, string>) => fetch(membersUrl, {
+      method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+
+    assert.equal((await addMember(memberCookie, { username: "colleague.two" })).status, 401);
+    assert.equal((await addMember(ownerCookie, { username: "ghost.user" })).status, 404);
+    assert.equal((await addMember(ownerCookie, { username: "not a username!" })).status, 400);
+
+    const added = await addMember(ownerCookie, { username: "Colleague.One" });
+    assert.equal(added.status, 201);
+    assert.deepEqual((await added.json()).members.map((member: { username: string; role: string }) => [member.username, member.role]),
+      [["admin", "owner"], ["colleague.one", "collaborator"]]);
+    const memberProject = await fetch(`${base}/v1/project?project=${project.id}`, { headers: { Cookie: memberCookie } });
+    assert.equal(memberProject.status, 200);
+    assert.deepEqual((await memberProject.json()).project.permissions, { manage: false, edit: true, collaborate: true });
+    assert.equal((await addMember(memberCookie, { username: "colleague.two" })).status, 403);
+
+    const viewerAdded = await addMember(ownerCookie, { username: "colleague.two", role: "viewer" });
+    assert.equal(viewerAdded.status, 201);
+    assert.deepEqual((await viewerAdded.json()).members.map((member: { username: string; role: string }) => [member.username, member.role]),
+      [["admin", "owner"], ["colleague.one", "collaborator"], ["colleague.two", "viewer"]]);
+    const viewerProject = await fetch(`${base}/v1/project?project=${project.id}`, { headers: { Cookie: viewerCookie } });
+    assert.equal(viewerProject.status, 200);
+    assert.deepEqual((await viewerProject.json()).project.permissions, { manage: false, edit: false, collaborate: false });
+
+    const readded = await addMember(ownerCookie, { username: "colleague.one", role: "viewer" });
+    assert.equal(readded.status, 201);
+    assert.deepEqual((await readded.json()).members.map((member: { username: string; role: string }) => [member.username, member.role]),
+      [["admin", "owner"], ["colleague.one", "collaborator"], ["colleague.two", "viewer"]]);
+
+    assert.equal((await fetch(`${base}/v1/admin/users/colleague.two`, { method: "DELETE", headers: { Cookie: ownerCookie } })).status, 200);
+    assert.deepEqual((await (await fetch(`${base}/v1/users/search?q=colleague`, { headers: { Cookie: ownerCookie } })).json()).users.map((user: { username: string }) => user.username), ["colleague.one"]);
+    assert.equal((await addMember(ownerCookie, { username: "colleague.two" })).status, 404);
+  }, { authDisabled: false, adminPassword });
+});
+
 test("administrators page through users and projects and manage their lifecycle", async () => {
   const adminPassword = "admin control password";
   await withServer(async ({ base, stateDir }) => {

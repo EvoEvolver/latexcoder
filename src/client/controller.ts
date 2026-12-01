@@ -201,7 +201,7 @@ const elementIds = [
   "auth-description", "auth-error", "auth-form", "auth-notice", "auth-page", "auth-password", "auth-submit", "auth-title", "auth-username",
   "active-file-label", "binary-download", "binary-fallback", "binary-fallback-download", "binary-kind", "binary-name", "binary-status", "binary-view",
   "browser-editing-description", "build-log", "build-output", "clone-command", "close-files", "close-output", "compile-button", "copy-agent-link", "copy-clone-command", "copy-share-link", "display-name", "download-project",
-  "collaborate-menu", "collaborator-close", "collaborator-dialog", "collaborator-done", "collaborator-list", "editor-empty", "editor-page", "editor-pane", "editor-topbar", "editor", "empty-output", "file-list", "file-pdf-document", "file-preview-viewport", "file-preview-zoom-in", "file-preview-zoom-out", "files-menu", "files-pane", "guest-name-field", "image-preview", "markdown-preview", "markdown-preview-content", "markdown-rendered", "markdown-source", "markdown-view-switch", "new-project", "open-pdf", "output-pane", "pdf-document", "project-title", "review-actions", "topbar-actions", "topbar-status",
+  "collaborate-menu", "collaborator-add", "collaborator-add-button", "collaborator-close", "collaborator-dialog", "collaborator-done", "collaborator-list", "collaborator-role", "collaborator-suggestions", "collaborator-username", "editor-empty", "editor-page", "editor-pane", "editor-topbar", "editor", "empty-output", "file-list", "file-pdf-document", "file-preview-viewport", "file-preview-zoom-in", "file-preview-zoom-out", "files-menu", "files-pane", "guest-name-field", "image-preview", "markdown-preview", "markdown-preview-content", "markdown-rendered", "markdown-source", "markdown-view-switch", "new-project", "open-pdf", "output-pane", "pdf-document", "project-title", "review-actions", "topbar-actions", "topbar-status",
   "copy-invite-link", "copy-invite-account", "current-user", "invite-account-credentials", "invite-account-error", "invite-account-result", "invite-close", "invite-create-account", "invite-description", "invite-dialog", "invite-done", "invite-external", "invite-internal", "invite-link", "invite-regenerate", "invite-reusable", "invite-single", "invite-user", "invite-username", "logout-button",
   "copy-password-reset-link", "password-reset-link", "password-reset-link-close", "password-reset-link-dialog", "password-reset-link-done",
   "pdf-download", "pdf-fit-page", "pdf-fit-width", "pdf-status", "pdf-surface", "pdf-view", "pdf-zoom-in", "pdf-zoom-out", "presence", "review-count", "review-dialog", "review-form",
@@ -233,6 +233,8 @@ const elements = createElementRegistry(elementIds, {
   auth_password: HTMLInputElement,
   auth_username: HTMLInputElement,
   clone_command: HTMLInputElement,
+  collaborator_role: HTMLSelectElement,
+  collaborator_username: HTMLInputElement,
   display_name: HTMLInputElement,
   git_message: HTMLInputElement,
   invite_link: HTMLInputElement,
@@ -255,6 +257,7 @@ const elements = createElementRegistry(elementIds, {
   admin_previous: HTMLButtonElement,
   action_submit: HTMLButtonElement,
   auth_submit: HTMLButtonElement,
+  collaborator_add_button: HTMLButtonElement,
   compile_button: HTMLButtonElement,
   file_preview_zoom_in: HTMLButtonElement,
   file_preview_zoom_out: HTMLButtonElement,
@@ -4154,9 +4157,12 @@ function displayAccessShare(share: ShareDetails): void {
   setAgentEditingMode(agentEditingMode);
 }
 
-async function refreshProjectMembers() {
-  const result = await request<{ members: ProjectMember[] }>("v1/project/members");
-  elements.collaborator_list.replaceChildren(...result.members.map((member: ProjectMember) => {
+let projectMembers: ProjectMember[] = [];
+
+function renderProjectMembers(members: ProjectMember[]): void {
+  projectMembers = members;
+  elements.collaborator_add.hidden = !state.projectCanManage;
+  elements.collaborator_list.replaceChildren(...members.map((member: ProjectMember) => {
     const row = document.createElement("div");
     row.className = "flex items-center justify-between gap-3 rounded bg-muted px-2 py-1.5";
     const identity = document.createElement("span");
@@ -4191,6 +4197,62 @@ async function refreshProjectMembers() {
   createIcons({ icons: ICONS });
 }
 
+async function refreshProjectMembers(): Promise<void> {
+  const result = await request<{ members: ProjectMember[] }>("v1/project/members");
+  renderProjectMembers(result.members);
+}
+
+let memberSearchVersion = 0;
+async function suggestMemberCandidates(): Promise<void> {
+  const version = ++memberSearchVersion;
+  const query = elements.collaborator_username.value.trim();
+  if (!query) {
+    elements.collaborator_suggestions.replaceChildren();
+    return;
+  }
+  try {
+    const result = await request<{ users: Array<{ username: string; displayName: string }> }>(`v1/users/search?q=${encodeURIComponent(query)}`);
+    if (version !== memberSearchVersion) return;
+    const existing = new Set(projectMembers.map(member => member.username));
+    elements.collaborator_suggestions.replaceChildren(...result.users.filter(user => !existing.has(user.username)).map(user => {
+      const option = document.createElement("option");
+      option.value = user.username;
+      option.label = user.displayName === user.username ? user.username : `${user.displayName} (@${user.username})`;
+      return option;
+    }));
+  } catch { /* Suggestions are best-effort; adding by exact username still works. */ }
+}
+
+async function addProjectMember(): Promise<void> {
+  const username = elements.collaborator_username.value.trim().replace(/^@/, "");
+  if (!username) return;
+  elements.collaborator_add_button.disabled = true;
+  try {
+    const result = await request<{ members: ProjectMember[] }>("v1/project/members", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, role: elements.collaborator_role.value }),
+    });
+    renderProjectMembers(result.members);
+    elements.collaborator_username.value = "";
+    elements.collaborator_suggestions.replaceChildren();
+    showToast(t("{{name}} was added to the project.", { name: username.toLowerCase() }));
+  } catch (error) { showToast(error.message); }
+  finally { elements.collaborator_add_button.disabled = false; }
+}
+
+let memberSearchTimer: ReturnType<typeof setTimeout> | undefined;
+elements.collaborator_username.addEventListener("input", () => {
+  clearTimeout(memberSearchTimer);
+  memberSearchTimer = setTimeout(() => { void suggestMemberCandidates(); }, 150);
+});
+elements.collaborator_username.addEventListener("keydown", (event: KeyboardEvent) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  void addProjectMember();
+});
+elements.collaborator_add_button.addEventListener("click", () => void addProjectMember());
+
 async function removeProjectMember(member: ProjectMember): Promise<void> {
   const confirmed = await openActionDialog({
     title: t("Remove member"),
@@ -4210,8 +4272,11 @@ type CollaboratePanel = "browser" | "agent" | "git" | "members" | "secrets";
 async function openCollaboratePanel(panel: CollaboratePanel): Promise<void> {
   const project = state.projects.find(candidate => candidate.id === state.projectId);
   if (!project) return;
-  if (panel === "members") await refreshProjectMembers();
-  else {
+  if (panel === "members") {
+    elements.collaborator_username.value = "";
+    elements.collaborator_suggestions.replaceChildren();
+    await refreshProjectMembers();
+  } else {
     const result = await request<{ share: ShareDetails }>("v1/project/share", { method: "POST" });
     displayAccessShare(result.share);
   }

@@ -603,5 +603,11 @@
   "Account created.": "アカウントを作成しました。",
   "Sign-in details copied.": "ログイン情報をコピーしました。",
   "Password updated.": "パスワードを更新しました。",
-  "That username is already registered.": "このユーザー名はすでに登録されています。"
+  "That username is already registered.": "このユーザー名はすでに登録されています。",
+  "Add": "追加",
+  "Add collaborator": "共同編集者を追加",
+  "Username or display name": "ユーザー名または表示名",
+  "Collaborator role": "共同編集者の権限",
+  "{{name}} was added to the project.": "{{name}} を原稿に追加しました。",
+  "No active user has that username.": "そのユーザー名のアクティブなユーザーはいません。"
 }

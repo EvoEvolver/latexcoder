@@ -27,6 +27,10 @@ export const createUserRequestSchema = z.strictObject({
 export const changePasswordRequestSchema = z.strictObject({ currentPassword: z.string().min(1).max(1024), newPassword: passwordSchema });
 export const passwordResetRequestSchema = z.strictObject({ token: z.string().min(1), password: passwordSchema });
 export const adminUpdateUserTypeRequestSchema = z.strictObject({ userType: userTypeSchema });
+export const addProjectMemberRequestSchema = z.strictObject({
+  username: usernameSchema,
+  role: z.enum(["viewer", "collaborator"]).default("collaborator"),
+});
 export const createProjectRequestSchema = z.strictObject({ name: projectNameSchema, empty: z.boolean().default(false) });
 export const updateProjectRequestSchema = z.strictObject({ name: projectNameSchema });
 export const projectTagsRequestSchema = z.strictObject({

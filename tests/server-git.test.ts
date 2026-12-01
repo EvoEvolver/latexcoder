@@ -362,6 +362,40 @@ test("Git conflicts quarantine incoming commits while Yjs stays on main", async 
   });
 });
 
+test("Git sync accepts review command definitions and quarantines damaged review spans", async () => {
+  await withServer(async ({ base, projectDir }) => {
+    const original = await (await fetch(`${base}/v1/files?path=main.tex`)).text();
+    await createIncomingBranch(projectDir, "incoming-review-defs", async worktree => {
+      await writeFile(path.join(worktree, "main.tex"),
+        "\\providecommand{\\cmtbg}[2]{\\gdef\\lccmtauthor{#2}\\begingroup\\color{blue}}%\n"
+        + "\\providecommand\\cmted[1]{\\endgroup}%\n"
+        + "\\providecommand{\\cmtrpl}[3]{}%\n"
+        + "% Papers may mention \\cmtbg in prose without opening a span.\n"
+        + original, "utf8");
+    });
+    const accepted = await fetch(`${base}/v1/git/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "incoming-review-defs" }),
+    });
+    assert.equal((await accepted.json()).git.status, "fast_forward");
+    assert.match(await (await fetch(`${base}/v1/files?path=main.tex`)).text(), /\\providecommand\{\\cmtbg\}\[2\]/);
+
+    await createIncomingBranch(projectDir, "incoming-review-broken", async worktree => {
+      await writeFile(path.join(worktree, "main.tex"), `${original}\n\\cmtbg{abc}{Ada} damaged span without a closing marker\n`, "utf8");
+    });
+    const rejected = await fetch(`${base}/v1/git/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "incoming-review-broken" }),
+    });
+    const result = (await rejected.json()).git;
+    assert.equal(result.status, "conflict");
+    assert.match(result.reason, /malformed review storage/);
+    assert.doesNotMatch(await (await fetch(`${base}/v1/files?path=main.tex`)).text(), /damaged span/);
+  });
+});
+
 test("an empty project adopts the history of an existing repository pushed into it", async () => {
   const document = (body: string) => "\\documentclass{article}\n\\begin{document}\n" + body + "\n\\end{document}\n";
   await withServer(async ({ base }) => {

@@ -215,7 +215,10 @@ function validateMergedText(relativePath: string, source: string): void {
   ];
   const reviews = parseReviews(source);
   for (const [marker, kind] of kinds) {
-    const count = source.split(marker).length - 1;
+    // Only an occurrence that opens a span (marker immediately followed by its
+    // id group) must parse as one. Command definitions such as
+    // \providecommand{\cmtbg}[2]{...} and prose mentions are inert text.
+    const count = source.split(marker + "{").length - 1;
     if (count !== reviews.filter(item => item.kind === kind).length) {
       throw apiError("git_review_conflict", `${relativePath} contains malformed review storage`, 409);
     }
@@ -224,7 +227,7 @@ function validateMergedText(relativePath: string, source: string): void {
   const replies = comments.flatMap(item => item.replies);
   if (
     comments.some(item => !item.repliesValid)
-    || source.split("\\cmtrpl").length - 1 !== replies.length
+    || source.split("\\cmtrpl{").length - 1 !== replies.length
     || new Set(replies.map(reply => reply.id)).size !== replies.length
   ) {
     throw apiError("git_review_conflict", `${relativePath} contains malformed comment replies`, 409);
